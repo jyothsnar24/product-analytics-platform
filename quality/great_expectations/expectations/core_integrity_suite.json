@@ -1,0 +1,24 @@
+{
+    "data_asset_type": null,
+    "expectation_suite_name": "core_integrity_suite",
+    "expectations": [
+        {
+            "expectation_type": "expect_table_row_count_to_be_between",
+            "kwargs": {
+                "min_value": 1,
+                "max_value": 10000000
+            },
+            "meta": {}
+        },
+        {
+            "expectation_type": "expect_column_values_to_not_be_null",
+            "kwargs": {
+                "column": "order_id"
+            },
+            "meta": {}
+        }
+    ],
+    "meta": {
+        "great_expectations_version": "0.18.3"
+    }
+}

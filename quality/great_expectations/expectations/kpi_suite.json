@@ -1,0 +1,27 @@
+{
+    "data_asset_type": null,
+    "expectation_suite_name": "kpi_suite",
+    "expectations": [
+        {
+            "expectation_type": "expect_column_values_to_be_between",
+            "kwargs": {
+                "column": "gross_revenue",
+                "min_value": 0,
+                "max_value": 1000000
+            },
+            "meta": {}
+        },
+        {
+            "expectation_type": "expect_column_values_to_be_between",
+            "kwargs": {
+                "column": "avg_order_value",
+                "min_value": 0,
+                "max_value": 5000
+            },
+            "meta": {}
+        }
+    ],
+    "meta": {
+        "great_expectations_version": "0.18.3"
+    }
+}

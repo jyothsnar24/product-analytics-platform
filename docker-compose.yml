@@ -1,0 +1,125 @@
+version: '3.8'
+
+services:
+  # ---------------------------------------------------------------------------
+  # Warehouse: PostgreSQL
+  # ---------------------------------------------------------------------------
+  postgres:
+    image: postgres:15-alpine
+    container_name: analytics_postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-admin}
+      POSTGRES_DB: ${POSTGRES_DB:-analytics}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./warehouse/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - analytics_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-admin} -d ${POSTGRES_DB:-analytics}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ---------------------------------------------------------------------------
+  # Orchestration: Dagster
+  # ---------------------------------------------------------------------------
+  dagster_daemon:
+    image: python:3.10-slim
+    container_name: dagster_daemon
+    working_dir: /opt/dagster/app
+    volumes:
+      - ./orchestration:/opt/dagster/app/orchestration
+      - ./dbt:/opt/dagster/app/dbt
+      - ./data:/opt/dagster/app/data
+      - ./scripts:/opt/dagster/app/scripts
+      - ./warehouse:/opt/dagster/app/warehouse
+      - ./quality:/opt/dagster/app/quality
+      - ./alerts:/opt/dagster/app/alerts
+      - ./dagster.yaml:/opt/dagster/dagster_home/dagster.yaml
+      - ./workspace.yaml:/opt/dagster/app/workspace.yaml
+      # Mount requirements to install them
+      - ./requirements.txt:/opt/dagster/app/requirements.txt
+    environment:
+      DAGSTER_HOME: /opt/dagster/dagster_home
+      POSTGRES_USER: ${POSTGRES_USER:-admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-admin}
+      POSTGRES_DB: ${POSTGRES_DB:-analytics}
+      POSTGRES_HOST: postgres
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        apt-get update && apt-get install -y git make
+        pip install -r requirements.txt
+        dagster-daemon run
+    networks:
+      - analytics_net
+
+  dagster_webserver:
+    image: python:3.10-slim
+    container_name: dagster_webserver
+    working_dir: /opt/dagster/app
+    volumes:
+      - ./orchestration:/opt/dagster/app/orchestration
+      - ./dbt:/opt/dagster/app/dbt
+      - ./data:/opt/dagster/app/data
+      - ./scripts:/opt/dagster/app/scripts
+      - ./warehouse:/opt/dagster/app/warehouse
+      - ./quality:/opt/dagster/app/quality
+      - ./alerts:/opt/dagster/app/alerts
+      - ./dagster.yaml:/opt/dagster/dagster_home/dagster.yaml
+      - ./workspace.yaml:/opt/dagster/app/workspace.yaml
+      - ./requirements.txt:/opt/dagster/app/requirements.txt
+    environment:
+      DAGSTER_HOME: /opt/dagster/dagster_home
+      POSTGRES_USER: ${POSTGRES_USER:-admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-admin}
+      POSTGRES_DB: ${POSTGRES_DB:-analytics}
+      POSTGRES_HOST: postgres
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        apt-get update && apt-get install -y git make
+        pip install -r requirements.txt
+        dagster-webserver -h 0.0.0.0 -p 3000
+    networks:
+      - analytics_net
+
+  # ---------------------------------------------------------------------------
+  # BI: Superset
+  # ---------------------------------------------------------------------------
+  superset:
+    image: apache/superset:latest
+    container_name: analytics_superset
+    environment:
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:-thisisasecretkey}
+      SQLALCHEMY_DATABASE_URI: postgresql://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-admin}@postgres:5432/${POSTGRES_DB:-analytics}
+      PYTHONPATH: /app/pythonpath:/app/superset_home:/app/superset_home/pylib
+    ports:
+      - "8088:8088"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./dashboard/superset:/app/superset_home
+    command: ["/bin/sh", "-c", "pip install --target /app/superset_home/pylib psycopg2-binary && superset fab create-admin --username admin --firstname Admin --lastname User --email admin@example.com --password admin && superset db upgrade && superset init && /usr/bin/run-server.sh"]
+    networks:
+      - analytics_net
+
+networks:
+  analytics_net:
+    driver: bridge
+
+volumes:
+  postgres_data:

@@ -1,0 +1,15 @@
+name: production_checkpoint
+config_version: 1.0
+class_name: Checkpoint
+run_name_template: "%Y%m%d-%H%M%S-production-validation"
+validations:
+  - batch_request:
+      datasource_name: analytics_db
+      data_connector_name: default_inferred_data_connector
+      data_asset_name: public.mart_kpis_daily
+    expectation_suite_name: kpi_suite
+  - batch_request:
+      datasource_name: analytics_db
+      data_connector_name: default_inferred_data_connector
+      data_asset_name: public.fact_orders
+    expectation_suite_name: core_integrity_suite
